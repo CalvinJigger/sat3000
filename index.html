@@ -131,6 +131,38 @@
     padding:13px 14px;margin-bottom:9px;font-size:14.5px;cursor:pointer;color:var(--ink)}
   .quiz-opt.ok{border-color:var(--green);background:#effaf4}
   .quiz-opt.no{border-color:var(--red);background:#fdf0f0}
+  /* 底部弹层 */
+  .sheet{position:fixed;inset:0;z-index:70;background:rgba(15,23,42,.38);display:none;align-items:flex-end}
+  .sheet.on{display:flex}
+  .sheet .panel{background:#fff;width:100%;border-radius:22px 22px 0 0;padding:18px 16px calc(18px + env(safe-area-inset-bottom));
+    max-height:84vh;overflow:auto;animation:up .2s ease}
+  @keyframes up{from{transform:translateY(24px);opacity:.55}to{transform:none;opacity:1}}
+  .sheet h3{font-size:16px;margin:0 0 14px;color:var(--deep)}
+  .rowchips{display:flex;gap:8px;flex-wrap:wrap}
+  .rowchips button{flex:0 0 auto;border:1.4px solid var(--line);background:#fff;border-radius:999px;padding:8px 13px;
+    font-size:13.5px;color:var(--ink);cursor:pointer}
+  .rowchips button.on{background:var(--deep);color:#fff;border-color:var(--deep)}
+  .rowchips button:disabled{opacity:.42}
+  /* 闪卡 */
+  .grid3{display:grid;grid-template-columns:1fr 1fr 0.82fr;gap:8px}
+  .grid3 .btn{padding:14px 8px;font-size:14px}
+  .flashcard{cursor:pointer;justify-content:center;align-items:center;text-align:center;user-select:none;min-height:420px}
+  .flash-center{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;width:100%}
+  .flash-num{font-size:12px;color:#9aa6bd;letter-spacing:1.5px}
+  .flash-hint{font-size:11.5px;color:#a7b2c7;margin-top:12px}
+  .flash-foot{grid-template-columns:1fr 1fr 1fr}
+  .flash-back{width:100%;text-align:left;overflow:auto}
+  .flashcard.back{justify-content:flex-start;align-items:stretch}
+  /* 战绩 */
+  .hrow{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px dashed var(--line);font-size:12.5px}
+  .hrow:last-child{border-bottom:0}
+  .hrow .d{color:#9aa6bd;flex:0 0 auto;font-variant-numeric:tabular-nums}
+  .hrow .s{flex:1;color:#57637d;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .hrow .p{font-weight:700;color:var(--deep);flex:0 0 auto}
+  .wrongbox{max-height:40vh;overflow:auto;text-align:left;margin-top:10px;border-top:1px solid var(--line);width:100%}
+  .witem{padding:9px 0;border-bottom:1px solid var(--line);font-size:13.5px;cursor:pointer}
+  .witem b{color:var(--deep)}
+  .witem span{color:var(--muted);font-size:12.5px;margin-left:6px}
   .big{font-size:30px;font-weight:700;color:var(--deep);margin:10px 0 4px}
   .center{text-align:center}
 </style>
@@ -173,10 +205,12 @@
           </div>
         </div>
       </div>
-      <div style="margin-top:16px" class="grid2">
+      <div style="margin-top:16px" class="grid3">
         <button class="btn" id="btnStart">开始学习</button>
         <button class="btn ghost" id="btnQuiz">测一测</button>
+        <button class="btn ghost" id="btnFlash">闪卡</button>
       </div>
+      <div class="muted small" style="margin-top:10px" id="quizToday">今天还没测过</div>
     </div>
 
     <div class="card">
@@ -205,6 +239,9 @@
       </div>
       <div id="wordList"></div>
       <div class="pager" id="pager"></div>
+      <div style="display:flex;gap:8px;justify-content:center;padding:4px 0 6px">
+        <button class="btn sm soft" id="btnFlashList">🃏 闪卡翻这一组</button>
+      </div>
     </div>
   </section>
 
@@ -217,6 +254,13 @@
       <div class="kpi"><span>学习中</span><b id="sLearning">0</b></div>
       <div class="kpi"><span>今日新词 / 复习</span><b id="sToday">0 / 0</b></div>
       <div class="kpi"><span>连续天数（最长）</span><b id="sStreak">0 (0)</b></div>
+    </div>
+    <div class="card">
+      <h2>选择题战绩</h2>
+      <div class="kpi"><span>累计</span><b id="hRounds">0 轮</b></div>
+      <div class="kpi"><span>平均正确率</span><b id="hAvg">—</b></div>
+      <div class="kpi"><span>累计答题</span><b id="hTotal">0 题</b></div>
+      <div id="histRows" style="margin-top:6px"></div>
     </div>
     <div class="card">
       <h2>30 组完成度</h2>
@@ -270,6 +314,29 @@
   <div class="sess-body"><div class="wordcard" id="quizcard"></div></div>
 </div>
 
+<!-- ============ 底部弹层 ============ -->
+<div class="sheet" id="sheet">
+  <div class="panel">
+    <h3 id="sheetTitle">选择</h3>
+    <div id="sheetBody"></div>
+  </div>
+</div>
+
+<!-- ============ 闪卡 ============ -->
+<div class="session" id="flash">
+  <div class="sess-top">
+    <div class="x" id="flashClose">✕</div>
+    <div style="flex:1"><div class="bar"><i id="flashBar" style="width:0%"></i></div></div>
+    <div class="muted small" id="flashCount">0/0</div>
+  </div>
+  <div class="sess-body"><div class="wordcard flashcard" id="flashcard"></div></div>
+  <div class="sess-foot flash-foot">
+    <button class="btn soft" id="flashPrev">‹ 上一个</button>
+    <button class="btn soft" id="flashNext">下一个 ›</button>
+    <button class="btn ghost" id="flashPick">换一组</button>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
@@ -301,7 +368,8 @@ function toast(msg) {
 
 /* ---------------- 状态 ---------------- */
 function blankState() {
-  return { version: 1, plan: { daily_new: 100, started: todayStr() }, words: {}, log: {}, streak: { current: 0, best: 0, last: null }, updated: null };
+  return { version: 1, plan: { daily_new: 100, started: todayStr() }, words: {}, log: {}, quizzes: [],
+    streak: { current: 0, best: 0, last: null }, updated: null };
 }
 function ensureState() {
   if (!STATE) STATE = blankState();
@@ -309,6 +377,7 @@ function ensureState() {
   if (!STATE.plan.daily_new) STATE.plan.daily_new = 100;
   STATE.words = STATE.words || {};
   STATE.log = STATE.log || {};
+  STATE.quizzes = Array.isArray(STATE.quizzes) ? STATE.quizzes : [];
   STATE.streak = STATE.streak || { current: 0, best: 0, last: null };
   if (!STATE.plan.started) STATE.plan.started = todayStr();
 }
@@ -402,6 +471,11 @@ function renderToday() {
     heat.insertAdjacentHTML('beforeend', `<i class="${cls}" title="${d} · ${n} 词"></i>`);
   }
   $('#btnStart').textContent = (newRemaining() + dueToday()) > 0 ? '开始学习' : '今天已达标 ✔';
+  const qsT = (STATE.quizzes || []).filter(r => r.date === todayStr());
+  const qTot = qsT.reduce((a, r) => a + r.total, 0), qOk = qsT.reduce((a, r) => a + r.right, 0);
+  $('#quizToday').textContent = qsT.length
+    ? `今天测了 ${qsT.length} 轮 · ${qTot} 题 · 正确率 ${Math.round(qOk / qTot * 100)}%`
+    : '今天还没测过，学完一轮来个 100 题检验？';
 }
 
 /* ---------------- 会话 ---------------- */
@@ -516,36 +590,99 @@ function endSession() {
   $('#doneBtn').onclick = () => $('#session').classList.remove('on');
 }
 
+/* ---------------- 底部弹层 ---------------- */
+function showSheet(title, html) {
+  $('#sheetTitle').textContent = title;
+  $('#sheetBody').innerHTML = html;
+  $('#sheet').classList.add('on');
+}
+function hideSheet() { $('#sheet').classList.remove('on'); }
+
+/* ---------------- 小工具 ---------------- */
+function shuffle(a) {
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    const t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+const txtOf = w => w.defs.map(d => (d.pos ? d.pos + ' ' : '') + d.cn).join('；');
+
 /* ---------------- 测验 ---------------- */
-let Q = null;
-function startQuiz() {
+let Q = null, QS = { scope: 'today', count: 0 };
+const SCOPE_LABEL = { today: '今天学的', recent: '最近学的 100 词', all: '全部已学', wrong: '错词重做' };
+function todayWordNums() {
+  const t = todayStr();
+  return Object.entries(STATE.words).filter(([, r]) => r.last === t).map(([n]) => Number(n)).sort((a, b) => a - b);
+}
+function scopePool(scope) {
+  const learned = Object.keys(STATE.words).map(Number);
+  if (scope === 'today') return todayWordNums();
+  if (scope === 'recent') return learned.sort((a, b) => b - a).slice(0, 100);
+  if (scope === 'all') return learned;
+  return [];
+}
+function openQuizSetup() {
   ensureState();
-  const pool = Object.keys(STATE.words).map(Number);
-  const source = pool.length >= 8 ? pool.slice(-200) : WORDS.slice(0, 40).map(w => w.n);
-  if (source.length < 4) { toast('先学几个词再来测吧'); return; }
-  const n = Math.min(12, source.length);
+  const t = todayWordNums().length, l = Object.keys(STATE.words).length;
+  if (l < 1) { toast('先学几个词再来测吧'); return; }
+  if (QS.scope === 'today' && t < 4) QS.scope = 'all';
+  showSheet('测一测', `
+    <div class="muted small mb8">范围</div>
+    <div class="rowchips mb16" id="qsScope">
+      <button data-s="today" ${t < 4 ? 'disabled' : ''}>今天学的 (${t})</button>
+      <button data-s="recent" ${l < 1 ? 'disabled' : ''}>最近学的 100 词</button>
+      <button data-s="all" ${l < 1 ? 'disabled' : ''}>全部已学 (${l})</button>
+    </div>
+    <div class="muted small mb8">题量</div>
+    <div class="rowchips mb16" id="qsCount">
+      <button data-c="0">全部</button>
+      <button data-c="20">20 题</button>
+      <button data-c="40">40 题</button>
+      <button data-c="60">60 题</button>
+    </div>
+    <button class="btn" id="qsGo">开始</button>`);
+  const paint = () => {
+    $$('#qsScope button').forEach(b => b.classList.toggle('on', b.dataset.s === QS.scope && !b.disabled));
+    $$('#qsCount button').forEach(b => b.classList.toggle('on', Number(b.dataset.c) === QS.count));
+    const pool = scopePool(QS.scope).length;
+    const n = QS.count ? Math.min(QS.count, pool) : pool;
+    const go = $('#qsGo');
+    go.textContent = n ? `开始 · ${n} 题` : '这一组还没词';
+    go.disabled = !n;
+  };
+  $$('#qsScope button').forEach(b => b.onclick = () => { if (b.disabled) return; QS.scope = b.dataset.s; paint(); });
+  $$('#qsCount button').forEach(b => b.onclick = () => { QS.count = Number(b.dataset.c); paint(); });
+  $('#qsGo').onclick = () => { hideSheet(); startQuiz(QS.scope, QS.count); };
+  paint();
+}
+function startQuiz(scope, count, fixed) {
+  ensureState();
+  const useFixed = !!(fixed && fixed.length);
+  let pool = (useFixed ? fixed.slice() : scopePool(scope).slice());
+  if (pool.length < 1) { toast('这一组词太少，先学点再来'); return; }
+  shuffle(pool);
+  if (count) pool = pool.slice(0, count);
   const qs = [];
-  const used = new Set();
-  const txtOf = w => w.defs.map(d => (d.pos ? d.pos + ' ' : '') + d.cn).join('；');
-  while (qs.length < n) {
-    const k = source[Math.floor(Math.random() * source.length)];
-    if (used.has(k)) continue;
-    used.add(k);
-    const w = DICT[k];
+  for (const n of pool) {
+    const w = DICT[n];
+    if (!w) continue;
     const right = txtOf(w);
+    if (!right) continue;
     const opts = [right];
     let guard = 0;
-    while (opts.length < 4 && guard++ < 300) {
+    while (opts.length < 4 && guard++ < 400) {
       const other = WORDS[Math.floor(Math.random() * WORDS.length)];
+      if (!other || other.n === n) continue;
       const txt = txtOf(other);
-      if (txt && !opts.includes(txt)) opts.push(txt);
+      if (txt && txt !== right && !opts.includes(txt)) opts.push(txt);
     }
     if (opts.length < 4) continue;
-    opts.sort(() => Math.random() - 0.5);
-    qs.push({ n: k, text: w, opts, answer: opts.indexOf(right) });
+    shuffle(opts);
+    qs.push({ n, text: w, opts, answer: opts.indexOf(right) });
   }
-  if (qs.length < 4) { toast('词库准备中，先学几个词再来测吧'); return; }
-  Q = { qs, i: 0, right: 0, start: Date.now() };
+  if (qs.length < 1) { toast('题目没凑够，先多学几个词'); return; }
+  Q = { qs, i: 0, right: 0, wrong: [], start: Date.now(), scope: useFixed ? 'wrong' : scope };
   $('#quiz').classList.add('on');
   renderQuiz();
 }
@@ -563,31 +700,128 @@ function renderQuiz() {
 function answerQuiz(i) {
   const q = Q.qs[Q.i];
   const ok = i === q.answer;
-  if (ok) Q.right++; else {
-    // 答错 → 今天复习
+  if (ok) Q.right++;
+  else {
+    Q.wrong.push(q.n);
     const rec = STATE.words[q.n];
-    if (rec) { rec.due = todayStr(); rec.s = 'learning'; saveState(); }
+    if (rec) { rec.due = todayStr(); rec.s = 'learning'; rec.seen = (rec.seen || 0) + 1; saveState(); }
   }
   $$('#qopts .quiz-opt').forEach((b, k) => {
     if (k === q.answer) b.classList.add('ok');
     else if (k === i) b.classList.add('no');
     b.onclick = null;
   });
-  setTimeout(() => { Q.i++; renderQuiz(); }, ok ? 320 : 1100);
+  setTimeout(() => { Q.i++; renderQuiz(); }, ok ? 320 : 900);
 }
 function endQuiz() {
-  $('#quiz').classList.remove('on');
   const mins = Math.max(1, Math.round((Date.now() - Q.start) / 60000));
-  $('#quizcard').innerHTML = `<div class="center" style="margin:auto">
-    <div style="font-size:40px">${Q.right === Q.qs.length ? '🎉' : '💪'}</div>
-    <div class="big">${Q.right} / ${Q.qs.length}</div>
-    <div class="muted">用时 ${mins} 分钟 · 答错的词已排进今天复习</div>
-    <div style="margin-top:18px"><button class="btn" id="qdone" style="max-width:220px;margin:0 auto">继续</button></div></div>`;
-  $('#qdone').onclick = () => { $('#quiz').classList.remove('on'); renderAll(); };
+  const total = Q.qs.length, right = Q.right, pct = Math.round(right / total * 100);
+  const rec = { id: 'q' + Date.now(), date: todayStr(), ts: Date.now(), scope: Q.scope, total, right, wrong: Q.wrong.slice(), mins };
+  STATE.quizzes.unshift(rec);
+  STATE.quizzes = STATE.quizzes.slice(0, 60);
+  saveState();
+  const wrongWords = Q.wrong.map(n => DICT[n]).filter(Boolean);
   Q = null;
+  $('#quizCount').textContent = '';
+  $('#quizBar').style.width = '100%';
+  $('#quizcard').innerHTML = `<div class="flash-center" style="justify-content:flex-start;overflow:auto">
+    <div style="font-size:38px;margin-top:6px">${pct === 100 ? '🎉' : pct >= 80 ? '💪' : '🌱'}</div>
+    <div class="big">${pct}%</div>
+    <div class="muted">答对 ${right} / ${total} · 用时 ${mins} 分钟 · 已存进战绩</div>
+    ${wrongWords.length ? `<div class="wrongbox">${wrongWords.map(w => {
+      const d0 = w.defs[0] || {};
+      return `<div class="witem" data-n="${w.n}"><b>${w.w}</b><span>${(d0.pos || '')} ${(d0.cn || '')}</span></div>`;
+    }).join('')}</div>` : `<div class="muted" style="margin-top:14px">全对，这轮没有错词 🐳</div>`}
+    <div style="margin-top:14px;display:grid;gap:8px;width:100%">
+      ${wrongWords.length ? `<button class="btn" id="qRetry">只测这 ${wrongWords.length} 个错词</button>` : ''}
+      <button class="btn ghost" id="qdone">关闭</button>
+    </div></div>`;
+  $$('#quizcard .witem').forEach(el => el.onclick = () => { $('#quiz').classList.remove('on'); renderAll(); showWord(Number(el.dataset.n)); });
+  const rt = $('#qRetry');
+  if (rt) rt.onclick = () => { $('#quiz').classList.remove('on'); renderAll(); startQuiz('wrong', 0, rec.wrong.slice()); };
+  $('#qdone').onclick = () => { $('#quiz').classList.remove('on'); renderAll(); };
+}
+
+/* ---------------- 闪卡 ---------------- */
+let FL = null;
+const LS_FLASHPOS = 'sat3000_flashpos_v1';
+function flashPosMap() {
+  try { return JSON.parse(localStorage.getItem(LS_FLASHPOS) || '{}') || {}; } catch (e) { return {}; }
+}
+function saveFlashPos(key, i) {
+  const p = flashPosMap(); p[key] = i;
+  try { localStorage.setItem(LS_FLASHPOS, JSON.stringify(p)); } catch (e) {}
+}
+function flashRanges() {
+  const out = [];
+  const tw = todayWordNums();
+  if (tw.length) out.push({ key: 'today', label: '今天学的', nums: tw });
+  for (let g = 1; g <= 30; g++) {
+    const nums = WORDS.filter(w => w.g === g).map(w => w.n);
+    out.push({ key: 'g' + g, label: '第 ' + g + ' 组', nums });
+  }
+  return out;
+}
+function openFlashSetup() {
+  ensureState();
+  const rs = flashRanges();
+  showSheet('闪卡 · 选一组', `
+    <div class="muted small mb12">零碎时间翻一翻：点卡片翻面，左右滑动换词，不做题也不记分。</div>
+    <div id="fRanges">${rs.map(r => `<div class="hrow frow" data-k="${r.key}" style="cursor:pointer">
+      <span class="s">${r.label}</span><span class="p">${r.nums.length} 词 ›</span></div>`).join('')}</div>`);
+  $$('#fRanges .frow').forEach(el => el.onclick = () => { hideSheet(); openFlash(el.dataset.k); });
+}
+function openFlash(key) {
+  const rs = flashRanges();
+  const r = rs.find(x => x.key === key) || rs[0];
+  if (!r || !r.nums.length) { toast('这一组还没有词'); return; }
+  const pos = Number(flashPosMap()[r.key] || 0);
+  FL = { key: r.key, label: r.label, nums: r.nums, i: Math.min(Math.max(0, pos), r.nums.length - 1), flip: false };
+  $('#flash').classList.add('on');
+  renderFlash();
+}
+function flashDefs(w) {
+  return w.defs.map(d => `
+      <div class="def"><span class="pos">${d.pos || ''}</span><span class="cn">${d.cn}</span>
+      ${d.en ? `<span class="en">${d.en}</span>` : ''}
+      ${d.ex ? `<span class="ex">${String(d.ex).replace(/&/g, '&amp;').replace(/</g, '&lt;')}</span>` : ''}</div>`).join('');
+}
+function renderFlash() {
+  if (!FL) return;
+  let guard = 0;
+  while (guard++ < 5 && !DICT[FL.nums[FL.i]] && FL.i < FL.nums.length - 1) FL.i++;
+  const w = DICT[FL.nums[FL.i]];
+  if (!w) { toast('这一组还没有词'); return; }
+  $('#flashCount').textContent = (FL.i + 1) + '/' + FL.nums.length;
+  $('#flashBar').style.width = ((FL.i + 1) / FL.nums.length * 100) + '%';
+  const card = $('#flashcard');
+  if (FL.flip) {
+    card.innerHTML = `<div class="word-num" style="width:100%"><span>#${w.n} · ${w.w}</span><span>轻点返回</span></div>
+      <div class="flash-back"><div class="defs" style="display:block;margin-top:8px">${flashDefs(w)}</div></div>`;
+  } else {
+    const rec = STATE.words[w.n];
+    card.innerHTML = `<div class="word-num" style="width:100%"><span>闪卡 · ${FL.label}</span><span>${rec ? (rec.s === 'known' ? '已掌握' : '学习中') : '未学'}</span></div>
+      <div class="flash-center">
+        <div class="flash-num">#${w.n}</div>
+        <div class="word" style="font-size:40px;margin:10px 0 6px">${w.w}</div>
+        <div class="ph">${w.ph || ''}</div>
+      </div>
+      <div class="flash-hint">轻点卡片翻面 · 左右滑动换词</div>`;
+  }
+  card.classList.toggle('back', !!FL.flip);
+  card.onclick = () => { FL.flip = !FL.flip; renderFlash(); };
+  saveFlashPos(FL.key, FL.i);
+}
+function flashMove(d) {
+  if (!FL) return;
+  const len = FL.nums.length;
+  FL.i = ((FL.i + d) % len + len) % len;
+  FL.flip = false;
+  renderFlash();
 }
 
 /* ---------------- 词表 ---------------- */
+
 let LP = { page: 0, q: '', g: 0, status: 'all' };
 const PAGE = 60;
 function renderFilters() {
@@ -675,6 +909,20 @@ function renderStats() {
       <div class="bar"><i style="width:${pct.toFixed(1)}%"></i></div><span>${done}/${ws.length}</span></div>`);
   }
   $$('#dailyOpts button').forEach(b => b.classList.toggle('on', Number(b.dataset.d) === dailyTarget()));
+  renderQuizHistory();
+}
+function renderQuizHistory() {
+  const qs = STATE.quizzes || [];
+  const tot = qs.reduce((a, r) => a + r.total, 0), ok = qs.reduce((a, r) => a + r.right, 0);
+  $('#hRounds').textContent = qs.length + ' 轮';
+  $('#hAvg').textContent = tot ? Math.round(ok / tot * 100) + '%' : '—';
+  $('#hTotal').textContent = tot + ' 题';
+  $('#histRows').innerHTML = qs.length
+    ? qs.slice(0, 15).map(r => `<div class="hrow">
+        <span class="d">${r.date.slice(5)}</span>
+        <span class="s">${SCOPE_LABEL[r.scope] || '测验'}</span>
+        <span class="p">${Math.round(r.right / r.total * 100)}% (${r.right}/${r.total})</span></div>`).join('')
+    : `<div class="empty">还没测过，去「测一测」打一轮吧</div>`;
 }
 
 /* ---------------- 启动 ---------------- */
@@ -725,8 +973,30 @@ $('#sessClose').onclick = () => {
   if (S && confirm) { /* 允许中途退出，已评分的已保存 */ }
   $('#session').classList.remove('on'); S = null; renderAll();
 };
-$('#btnQuiz').onclick = startQuiz;
+$('#btnQuiz').onclick = openQuizSetup;
 $('#quizClose').onclick = () => { $('#quiz').classList.remove('on'); Q = null; renderAll(); };
+$('#btnFlash').onclick = openFlashSetup;
+$('#btnFlashList').onclick = () => openFlash(LP.g ? 'g' + LP.g : (todayWordNums().length ? 'today' : 'g1'));
+$('#sheet').onclick = e => { if (e.target.id === 'sheet') hideSheet(); };
+$('#flashClose').onclick = () => { $('#flash').classList.remove('on'); FL = null; };
+$('#flashPrev').onclick = () => flashMove(-1);
+$('#flashNext').onclick = () => flashMove(1);
+$('#flashPick').onclick = openFlashSetup;
+(function () {
+  const el = $('#flash');
+  let sx = 0, sy = 0;
+  el.addEventListener('touchstart', e => { const t = e.touches[0]; sx = t.clientX; sy = t.clientY; }, { passive: true });
+  el.addEventListener('touchend', e => {
+    const t = e.changedTouches[0]; const dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) > 55 && Math.abs(dy) < 50) flashMove(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  document.addEventListener('keydown', e => {
+    if (!el.classList.contains('on') || !FL) return;
+    if (e.key === 'ArrowRight') flashMove(1);
+    else if (e.key === 'ArrowLeft') flashMove(-1);
+    else if (e.key === ' ') { e.preventDefault(); FL.flip = !FL.flip; renderFlash(); }
+  });
+})();
 $('#search').addEventListener('input', e => { LP.q = e.target.value; LP.page = 0; renderList(); });
 $('#dailyOpts').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
